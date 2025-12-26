@@ -1,0 +1,9 @@
+numpy>=1.21.0
+matplotlib>=3.5.0
+
+# Примечание: tkinter обычно входит в стандартную поставку Python
+# Если его нет, установите отдельно:
+# Ubuntu/Debian: sudo apt-get install python3-tk
+# macOS: обычно уже установлен
+# Windows: обычно уже установлен
+

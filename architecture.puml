@@ -1,0 +1,228 @@
+@startuml MAS_Architecture
+skinparam classAttributeIconSize 0
+title Архитектура Централизованной Мультиагентной Системы
+
+' Базовые классы данных
+class Position {
+    + float x
+    + float y
+    + float z
+    + __init__(x: float, y: float, z: float)
+    + distance_to(other: Position) -> float
+    + __str__() -> str
+}
+
+class Command {
+    + str command_type
+    + dict parameters
+    + str target_agent_id
+    + datetime timestamp
+    + int priority
+    + __init__(command_type: str, parameters: dict, target_agent_id: str)
+    + validate() -> bool
+    + to_dict() -> dict
+}
+
+class PolygonBoundary {
+    + list[Position] vertices
+    + float min_x
+    + float max_x
+    + float min_y
+    + float max_y
+    + __init__(vertices: list[Position])
+    + contains(position: Position) -> bool
+    + get_bounds() -> dict
+}
+
+class RobotState {
+    + str agent_id
+    + Position position
+    + float orientation
+    + str status
+    + float battery_level
+    + dict metadata
+    + __init__(agent_id: str, position: Position)
+    + update(position: Position, orientation: float, status: str)
+    + to_dict() -> dict
+}
+
+' Базовый класс агента
+abstract class Agent {
+    # str agent_id
+    # Position position
+    # str status
+    # Queue[Command] command_queue
+    # dict current_command
+    # float orientation
+    # float battery_level
+    # datetime last_update
+    + __init__(agent_id: str, initial_position: Position)
+    + {abstract} execute_command(command: Command) -> dict
+    + update_status(position: Position, orientation: float, status: str)
+    + add_command(command: Command)
+    + get_status() -> dict
+    + get_next_command() -> Command
+    + clear_command_queue()
+    # validate_command(command: Command) -> bool
+}
+
+' Специализированные классы роботов
+class Bulldozer {
+    + float blade_height
+    + float blade_angle
+    + __init__(agent_id: str, initial_position: Position)
+    + execute_command(command: Command) -> dict
+    + scrape_material(target_position: Position, material_type: str) -> dict
+    + adjust_blade(height: float, angle: float)
+    + get_operational_params() -> dict
+}
+
+class Loader {
+    + float bucket_capacity
+    + float bucket_angle
+    + float current_load
+    + __init__(agent_id: str, initial_position: Position)
+    + execute_command(command: Command) -> dict
+    + load_material(source_position: Position, amount: float) -> dict
+    + unload_material(target_position: Position) -> dict
+    + adjust_bucket(angle: float)
+    + get_operational_params() -> dict
+}
+
+class Truck {
+    + float cargo_capacity
+    + float current_cargo
+    + str cargo_type
+    + Position destination
+    + __init__(agent_id: str, initial_position: Position)
+    + execute_command(command: Command) -> dict
+    + transport_material(destination: Position, material_type: str, amount: float) -> dict
+    + load_from_loader(loader_id: str, amount: float) -> dict
+    + unload_at_destination() -> dict
+    + get_operational_params() -> dict
+}
+
+' Система восприятия
+class PerceptionSystem {
+    - CameraInterface camera
+    - dict robot_positions
+    - PolygonBoundary polygon_boundary
+    - float detection_confidence_threshold
+    - datetime last_update
+    + __init__(camera: CameraInterface, boundary: PolygonBoundary)
+    + update_perception() -> dict
+    + detect_robots() -> dict[str, RobotState]
+    + detect_boundary() -> PolygonBoundary
+    + get_robot_state(agent_id: str) -> RobotState
+    + get_all_robot_states() -> dict[str, RobotState]
+    + is_robot_visible(agent_id: str) -> bool
+    - process_camera_frame(frame: np.ndarray) -> dict
+    - identify_robot_type(robot_data: dict) -> str
+}
+
+class CameraInterface {
+    + str camera_id
+    + float field_of_view
+    + Position camera_position
+    + float camera_angle
+    + capture_frame() -> np.ndarray
+    + get_camera_params() -> dict
+    + calibrate()
+    + is_active() -> bool
+}
+
+' Центральный контроллер
+class CentralController {
+    - dict[str, Agent] agents
+    - PerceptionSystem perception_system
+    - VisualizationSystem visualization_system
+    - CommandDispatcher command_dispatcher
+    - TaskPlanner task_planner
+    - float control_loop_frequency
+    - bool is_running
+    - Thread control_thread
+    + __init__(perception: PerceptionSystem, visualization: VisualizationSystem)
+    + register_agent(agent: Agent)
+    + unregister_agent(agent_id: str)
+    + start_control_loop()
+    + stop_control_loop()
+    + get_agent(agent_id: str) -> Agent
+    + get_all_agents() -> dict[str, Agent]
+    + send_command_to_agent(agent_id: str, command: Command)
+    + update_system_state()
+    - control_loop()
+    - synchronize_perception_data()
+    - dispatch_commands()
+    - check_system_health()
+}
+
+' Система визуализации
+class VisualizationSystem {
+    - CentralController controller
+    - matplotlib.figure.Figure figure
+    - matplotlib.axes.Axes axes
+    - dict visualization_config
+    - bool real_time_update
+    + __init__(controller: CentralController, config: dict)
+    + render_frame()
+    + update_visualization()
+    + draw_polygon_boundary(boundary: PolygonBoundary)
+    + draw_agent(agent: Agent, state: RobotState)
+    + draw_legend()
+    + save_frame(filename: str)
+    + start_real_time_visualization(fps: float)
+    + stop_real_time_visualization()
+    - get_agent_color(agent_type: str) -> str
+    - get_agent_icon(agent_type: str) -> str
+}
+
+' Вспомогательные классы
+class CommandDispatcher {
+    - CentralController controller
+    - dict command_priorities
+    + __init__(controller: CentralController)
+    + dispatch_command(command: Command) -> bool
+    + dispatch_batch(commands: list[Command]) -> dict
+    + validate_command(command: Command) -> bool
+    - prioritize_command(command: Command) -> int
+}
+
+class TaskPlanner {
+    - CentralController controller
+    - list tasks_queue
+    + __init__(controller: CentralController)
+    + plan_task(task_description: dict) -> list[Command]
+    + optimize_task_sequence(tasks: list[dict]) -> list[dict]
+    + assign_task_to_agent(task: dict, agent_id: str) -> bool
+    - find_best_agent(task: dict) -> str
+    - check_agent_availability(agent_id: str) -> bool
+}
+
+' Отношения наследования
+Agent <|-- Bulldozer
+Agent <|-- Loader
+Agent <|-- Truck
+
+' Ассоциации
+CentralController "1" *-- "many" Agent : управляет
+CentralController "1" --> "1" PerceptionSystem : использует
+CentralController "1" --> "1" VisualizationSystem : использует
+CentralController "1" --> "1" CommandDispatcher : содержит
+CentralController "1" --> "1" TaskPlanner : содержит
+
+PerceptionSystem "1" --> "1" CameraInterface : использует
+PerceptionSystem "1" --> "1" PolygonBoundary : отслеживает
+PerceptionSystem "many" --> "1" RobotState : создает
+
+VisualizationSystem "1" --> "1" CentralController : визуализирует
+
+Agent "1" --> "many" Command : обрабатывает
+CommandDispatcher "1" --> "many" Command : диспетчеризирует
+TaskPlanner "1" --> "many" Command : создает
+
+Agent "1" --> "1" Position : имеет
+RobotState "1" --> "1" Position : содержит
+PolygonBoundary "many" --> "1" Position : состоит из
+
+@enduml
+
